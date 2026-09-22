@@ -7,7 +7,7 @@ import org.example.library_management.Entity.Book;
 import org.example.library_management.Exception.BookNotFoundException;
 import org.example.library_management.Exception.DuplicateISBNException;
 import org.example.library_management.Repository.BookRepository;
-import Specification.BookSpecification;
+import org.example.library_management.Specification.BookSpecification;
 import org.springframework.data.domain.Page;
 
 import org.springframework.data.domain.Pageable;
@@ -110,8 +110,6 @@ public class BookService {
             specifications.add(BookSpecification.findByPublishedYear(year));
         }
         Specification<Book> spec = Specification.allOf(specifications);
-
-
 
         return bookRepository.findAll(spec,pageable).map(this::maptoBookResponseDTO);
     }

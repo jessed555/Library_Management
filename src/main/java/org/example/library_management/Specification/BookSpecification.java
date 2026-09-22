@@ -1,4 +1,4 @@
-package Specification;
+package org.example.library_management.Specification;
 
 import org.example.library_management.Entity.Book;
 import org.springframework.data.jpa.domain.Specification;
