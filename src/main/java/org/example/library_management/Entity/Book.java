@@ -20,7 +20,8 @@ public class Book {
     String isbn;
     @Column(name = "published_year")
     int publishedYear;
-    boolean Available;
+
+    boolean available;
     @Column(name = "created_at")
     LocalDateTime createdAt;
 }
