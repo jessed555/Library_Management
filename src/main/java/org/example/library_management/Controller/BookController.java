@@ -44,7 +44,7 @@ public class BookController {
     public ResponseEntity<Page<BookResponseDTO>> getByYear(@PathVariable int year,Pageable pageable){
         return ResponseEntity.ok().body(bookService.getByYear(year,pageable));
     }
-    @GetMapping()
+    @GetMapping("/getAll")
     public ResponseEntity<Page<BookResponseDTO>> getAllBook(Pageable pageable){
         return ResponseEntity.ok().body(bookService.getAllBooks(pageable));
     }
