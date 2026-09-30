@@ -1,10 +1,9 @@
 package org.example.library_management.Controller;
 
-import net.bytebuddy.agent.builder.AgentBuilder;
 import org.example.library_management.DTO.BookRequestDTO;
 import org.example.library_management.DTO.BookResponseDTO;
 
-import org.example.library_management.Entity.Book;
+
 import org.example.library_management.Exception.BookNotFoundException;
 import org.example.library_management.Service.BookService;
 import org.junit.jupiter.api.Test;
@@ -19,8 +18,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.web.servlet.ViewResolver;
-import org.springframework.web.servlet.support.WebContentGenerator;
+
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -30,7 +28,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
+
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -42,11 +40,6 @@ public class BookControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
-    @Autowired
-    private WebContentGenerator webContentGenerator;
-    @Autowired
-    private ViewResolver mvcViewResolver;
-
     private BookRequestDTO getRequestBook(){
         return new BookRequestDTO("Test Title","Test Author","0123456789",2002);
     }

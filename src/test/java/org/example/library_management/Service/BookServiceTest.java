@@ -67,12 +67,6 @@ public class BookServiceTest {
     @Test
     void addBook_ShouldCreateBook_WhenRequestIsValid(){
         BookRequestDTO newBook = new BookRequestDTO("Test Title", "Test Author", "1234567890", 2022);
-        Book book = new Book();
-        book.setIsbn("1234567890");
-        book.setAuthor("Test Author");
-        book.setTitle("Test Title");
-        book.setPublishedYear(2022);
-        book.setAvailable(true);
         when(bookRepository.save(any(Book.class))).thenAnswer(invocation -> invocation.getArgument(0));
         BookResponseDTO returnBook = bookService.addBook(newBook);
         assertEquals("1234567890", returnBook.getIsbn());
