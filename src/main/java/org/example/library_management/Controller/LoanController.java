@@ -16,11 +16,11 @@ public class LoanController {
     public LoanController(LoanService loanService) {
         this.loanService = loanService;
     }
-    @PostMapping
+    @PostMapping("/borrow")
     public ResponseEntity<LoanResponseDTO> addLoan(@RequestBody @Valid LoanRequestDTO loanRequestDTO){
         return ResponseEntity.status(201).body(loanService.borrowBook(loanRequestDTO));
     }
-    @PutMapping("return/{id}")
+    @PutMapping("/return/{id}")
     public ResponseEntity<Void> returnLoan(@PathVariable Long id){
         loanService.returnBook(id);
         return ResponseEntity.noContent().build();

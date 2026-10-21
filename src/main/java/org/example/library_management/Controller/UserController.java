@@ -21,11 +21,11 @@ public class UserController {
     public UserController(UserService userService) {
         this.userService = userService;
     }
-
-    @PostMapping
-    public ResponseEntity<UserResponseDTO> addUser(@RequestBody @Valid UserRequestDTO userRequestDTO){
-        return ResponseEntity.ok().body(userService.addUser(userRequestDTO));
-    }
+//moved to auth
+//    @PostMapping
+//    public ResponseEntity<UserResponseDTO> addUser(@RequestBody @Valid UserRequestDTO userRequestDTO){
+//        return ResponseEntity.ok().body(userService.addUser(userRequestDTO));
+//    }
 
     @GetMapping("/{id}")
     public ResponseEntity<UserResponseDTO> getUser(@PathVariable long id){
