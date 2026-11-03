@@ -9,6 +9,8 @@ import org.example.library_management.Exception.*;
 import org.example.library_management.Repository.BookRepository;
 import org.example.library_management.Repository.LoanRepository;
 import org.example.library_management.Repository.UserRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -58,4 +60,10 @@ public class LoanService {
 
     }
 
+    public Page<LoanResponseDTO> viewAllById(Long id, Pageable pageable) {
+
+        Page<LoanResponseDTO> foundLoan = loanRepository.findAllByUserId(id,pageable).map(this::mapToLoanResponseDTO);
+        if (foundLoan.isEmpty())throw new LoanNotFoundException(id);
+        return foundLoan;
+    }
 }

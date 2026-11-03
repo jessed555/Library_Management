@@ -5,6 +5,8 @@ import jakarta.validation.Valid;
 import org.example.library_management.DTO.LoanRequestDTO;
 import org.example.library_management.DTO.LoanResponseDTO;
 import org.example.library_management.Service.LoanService;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -25,6 +27,11 @@ public class LoanController {
         loanService.returnBook(id);
         return ResponseEntity.noContent().build();
     }
+    @GetMapping("/view/{id}")
+    public ResponseEntity<Page<LoanResponseDTO>> viewAllById(@PathVariable Long id,Pageable pageable){
+        return ResponseEntity.ok().body(loanService.viewAllById(id,pageable));
+    }
+
 
 
 }

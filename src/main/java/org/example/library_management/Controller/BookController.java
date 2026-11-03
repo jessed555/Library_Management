@@ -32,6 +32,7 @@ public class BookController {
     public ResponseEntity<Page<BookResponseDTO>> findByStartsWith(@PathVariable String word,Pageable pageable){
         return ResponseEntity.ok().body(bookService.findByStartsWith(word,pageable));
     }
+
     @GetMapping("/author/{author}")
     public ResponseEntity<Page<BookResponseDTO>> getByAuthor(@PathVariable String author,Pageable pageable){
         return ResponseEntity.ok().body(bookService.findByAuthor(author,pageable));
