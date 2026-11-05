@@ -5,9 +5,11 @@ import org.example.library_management.DTO.BookResponseDTO;
 
 
 import org.example.library_management.Exception.BookNotFoundException;
+import org.example.library_management.Filter.JwtAuthenticationFilter;
 import org.example.library_management.Service.BookService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 
 import org.springframework.data.domain.Page;
@@ -33,11 +35,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(BookController.class)
+@AutoConfigureMockMvc(addFilters = false)
 public class BookControllerTest {
 
     @MockitoBean
     private BookService bookService;
-
+    @MockitoBean
+    private JwtAuthenticationFilter jwtAuthenticationFilter;
     @Autowired
     private MockMvc mockMvc;
     private BookRequestDTO getRequestBook(){

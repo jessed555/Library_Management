@@ -4,9 +4,11 @@ package org.example.library_management.Controller;
 import org.example.library_management.DTO.LoanRequestDTO;
 import org.example.library_management.DTO.LoanResponseDTO;
 import org.example.library_management.Exception.UserNotFoundException;
+import org.example.library_management.Filter.JwtAuthenticationFilter;
 import org.example.library_management.Service.LoanService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -24,10 +26,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 
 @WebMvcTest(LoanController.class)
+@AutoConfigureMockMvc(addFilters = false)
 public class LoanControllerTest {
     @MockitoBean
     private LoanService loanService;
-
+    @MockitoBean
+    private JwtAuthenticationFilter jwtAuthenticationFilter;
     @Autowired
     private MockMvc mockMvc;
 
@@ -35,7 +39,7 @@ public class LoanControllerTest {
     private ObjectMapper objectMapper;
 
     private LoanRequestDTO getRequestDTO(){
-        return new LoanRequestDTO(1L,1L);
+        return new LoanRequestDTO(1L);
     }
     private LoanResponseDTO getResponseDTO(){
         return new LoanResponseDTO(1L,1L,1L, LocalDateTime.now(),null,false);
@@ -62,7 +66,7 @@ public class LoanControllerTest {
         when(loanService.borrowBook(any(LoanRequestDTO.class)))
                 .thenThrow(new UserNotFoundException(1L));
 
-        mockMvc.perform(post("/loans")
+        mockMvc.perform(post("/loans/borrow")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(getRequestDTO())))
                 .andExpect(status().isNotFound());

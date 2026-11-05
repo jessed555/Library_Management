@@ -43,5 +43,24 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(404)
                 .body(ex.getMessage());
     }
-
+    @ExceptionHandler(LoanNotFoundException.class)
+    public ResponseEntity<String> handleLoanNotFoundException(LoanNotFoundException ex){
+        return ResponseEntity.status(404)
+                .body(ex.getMessage());
+    }
+    @ExceptionHandler(LoanAlreadyReturnedException.class)
+    public ResponseEntity<String> handleLoanAlreadyReturnedException(LoanAlreadyReturnedException ex){
+        return ResponseEntity.status(404)
+                .body(ex.getMessage());
+    }
+    @ExceptionHandler(BookNotAvailableException.class)
+    public ResponseEntity<String> handleBookNotAvailableException(BookNotAvailableException ex){
+        return ResponseEntity.status(404)
+                .body(ex.getMessage());
+    }
+    @ExceptionHandler(ActiveLoanException.class)
+    public ResponseEntity<String> handleActiveLoanException(ActiveLoanException ex){
+        return ResponseEntity.status(404)
+                .body(ex.getMessage());
+    }
 }

@@ -1,128 +1,146 @@
+
 package org.example.library_management.Service;
 
-
-import org.example.library_management.DTO.UserRequestDTO;
+import org.example.library_management.Config.Role;
 import org.example.library_management.DTO.UserResponseDTO;
-
 import org.example.library_management.Entity.User;
-import org.example.library_management.Exception.DuplicateEmailException;
 import org.example.library_management.Exception.UserNotFoundException;
 import org.example.library_management.Repository.UserRepository;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
-import static org.junit.jupiter.api.Assertions.*;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.crypto.password.PasswordEncoder;
+
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
-
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-public class UserServiceTest {
+class UserServiceTest {
+
     @Mock
     private UserRepository userRepository;
+
+    @Mock
+    private CurrentUserService currentUserService;
+
+    @Mock
+    private PasswordEncoder passwordEncoder;
+
+    @Mock
+    private Pageable pageable;
 
     @InjectMocks
     private UserService userService;
 
-    @Mock
-    Pageable pageable;
-
-    private User newUser(){
+    private User newUser() {
         User user = new User();
-        user.setPassword("asd123!");
-        user.setCreatedAt(LocalDateTime.now());
+        user.setId(1L);
         user.setName("TestUser");
         user.setEmail("TestEmail123@gmail.com");
-        user.setId(1L);
+        user.setPassword("asd123!");
+        user.setRole(Role.USER);
+        user.setCreatedAt(LocalDateTime.now());
         return user;
     }
-    private UserRequestDTO newUserRequestDTO(){
-        return new UserRequestDTO("TestUser","TestEmail123@gmail.com","asd123!");
-    }
+
     @Test
-    void createUser_Success(){
-        UserRequestDTO user=newUserRequestDTO();
-        when(userRepository.save(any(User.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
-
-        UserResponseDTO serviceResponse = userService.addUser(user);
-
-        assertEquals("TestEmail123@gmail.com", serviceResponse.getEmail());
-        assertEquals("TestUser", serviceResponse.getName());
-
-
-        verify(userRepository).save(any(User.class));
-
-    }
-    @Test
-    void createUser_DuplicateEmail(){
-        UserRequestDTO userRequestDTO = newUserRequestDTO();
-        when(userRepository.existsByEmail(userRequestDTO.getEmail())).thenReturn(true);
-        assertThrows(DuplicateEmailException.class,()->userService.addUser(userRequestDTO));
-
-    }
-    @Test
-    void getUser_Success(){
+    void getUser_success() {
         User user = newUser();
+
+        when(currentUserService.getCurrentUser()).thenReturn(user);
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
-        UserResponseDTO userResponseDTO = userService.getUser(1L);
-        assertEquals(user.getEmail(),userResponseDTO.getEmail());
-        assertEquals(user.getName(),userResponseDTO.getName());
+
+        UserResponseDTO response = userService.getUser(1L);
+
+        assertEquals(user.getEmail(), response.getEmail());
+        assertEquals(user.getName(), response.getName());
     }
+
     @Test
-    void getUser_UserNotFoundException(){
+    void getUser_userNotFound_throwUserNotFoundException() {
+        User currentUser = newUser();
+
+        when(currentUserService.getCurrentUser()).thenReturn(currentUser);
         when(userRepository.findById(1L)).thenReturn(Optional.empty());
-        assertThrows(UserNotFoundException.class, ()->userService.getUser(1L));
+
+        assertThrows(
+                UserNotFoundException.class,
+                () -> userService.getUser(1L)
+        );
     }
+
     @Test
-    void getAllUsers_Success(){
+    void getUser_otherUsersAccount_throwAccessDeniedException() {
+        User currentUser = newUser();
+
+        when(currentUserService.getCurrentUser()).thenReturn(currentUser);
+
+        assertThrows(
+                AccessDeniedException.class,
+                () -> userService.getUser(2L)
+        );
+
+        verify(userRepository, never()).findById(anyLong());
+    }
+
+    @Test
+    void getAllUsers_success() {
         User user = newUser();
+
         User user2 = new User();
         user2.setId(2L);
         user2.setName("TestUser2");
+        user2.setEmail("test2@gmail.com");
         user2.setPassword("testasd123!");
+        user2.setRole(Role.USER);
+
         List<User> users = new ArrayList<>();
         users.add(user);
         users.add(user2);
+
         Page<User> page = new PageImpl<>(users);
+
         when(userRepository.findAll(any(Pageable.class))).thenReturn(page);
-        Page<UserResponseDTO> page1 = userService.getAllUsers(pageable);
-        assertEquals("TestUser",page1.getContent().getFirst().getName());
-        assertEquals(2,page1.getContent().size());
-        assertEquals("TestUser2",page1.getContent().get(1).getName());
 
+        Page<UserResponseDTO> response = userService.getAllUsers(pageable);
+
+        assertEquals(2, response.getContent().size());
+        assertEquals("TestUser", response.getContent().getFirst().getName());
+        assertEquals("TestUser2", response.getContent().get(1).getName());
     }
-    @Test
-    void deleteUser_Success() {
 
+    @Test
+    void deleteUser_success() {
         when(userRepository.existsById(1L)).thenReturn(true);
 
         assertDoesNotThrow(() -> userService.deleteUser(1L));
 
         verify(userRepository).deleteById(1L);
     }
+
     @Test
-    void deleteUser_UserNotFound(){
+    void deleteUser_userNotFound_throwUserNotFoundException() {
         when(userRepository.existsById(1L)).thenReturn(false);
-        assertThrows(UserNotFoundException.class,()->userService.deleteUser(1L));
+
+        assertThrows(
+                UserNotFoundException.class,
+                () -> userService.deleteUser(1L)
+        );
+
+        verify(userRepository, never()).deleteById(anyLong());
     }
-//    @Test
-//    void updateUser_Success(){
-//
-//    }
-//    @Test
-//    void updateUser_Error(){
-//
-//    }
 }

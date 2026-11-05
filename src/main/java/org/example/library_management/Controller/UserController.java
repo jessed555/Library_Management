@@ -12,6 +12,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import javax.lang.model.element.NestingKind;
+
 @RestController
 @RequestMapping("/users")
 public class UserController {
@@ -41,6 +43,12 @@ public class UserController {
     public ResponseEntity<Void> deleteUser(@PathVariable long id){
         userService.deleteUser(id);
         return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
+    }
+    @PutMapping("/updateMyProfile")
+    public ResponseEntity<UserResponseDTO> updateMyProfile(@RequestParam(required = false) String password,
+                                                           @RequestParam(required = false) String email,
+                                                           @RequestParam(required = false)String name){
+        return ResponseEntity.ok().body(userService.updateMyProfile(password,email,name));
     }
 
 }

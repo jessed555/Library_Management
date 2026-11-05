@@ -22,14 +22,14 @@ public class LoanController {
     public ResponseEntity<LoanResponseDTO> addLoan(@RequestBody @Valid LoanRequestDTO loanRequestDTO){
         return ResponseEntity.status(201).body(loanService.borrowBook(loanRequestDTO));
     }
-    @PutMapping("/return/{id}")
-    public ResponseEntity<Void> returnLoan(@PathVariable Long id){
-        loanService.returnBook(id);
+    @PutMapping("/return/{loanId}")
+    public ResponseEntity<Void> returnLoan(@PathVariable Long loanId){
+        loanService.returnBook(loanId);
         return ResponseEntity.noContent().build();
     }
-    @GetMapping("/view/{id}")
-    public ResponseEntity<Page<LoanResponseDTO>> viewAllById(@PathVariable Long id,Pageable pageable){
-        return ResponseEntity.ok().body(loanService.viewAllById(id,pageable));
+    @GetMapping("/viewMyLoans")
+    public ResponseEntity<Page<LoanResponseDTO>> viewMyLoans(Pageable pageable){
+        return ResponseEntity.ok().body(loanService.viewMyLoans(pageable));
     }
 
 

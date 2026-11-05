@@ -6,6 +6,7 @@ import org.example.library_management.DTO.UserRequestDTO;
 import org.example.library_management.DTO.UserResponseDTO;
 import org.example.library_management.Exception.DuplicateEmailException;
 import org.example.library_management.Exception.UserNotFoundException;
+import org.example.library_management.Filter.JwtAuthenticationFilter;
 import org.example.library_management.Repository.UserRepository;
 import org.example.library_management.Service.UserService;
 
@@ -16,6 +17,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.jackson.JacksonComponentModule;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -38,68 +40,19 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(UserController.class)
+@AutoConfigureMockMvc(addFilters = false)
 public class UserControllerTest {
     @MockitoBean
     private UserService userService;
     @Autowired
     private MockMvc mockMvc;
-
+    @MockitoBean
+    private JwtAuthenticationFilter jwtAuthenticationFilter;
 
     private UserResponseDTO getUserResponseDTO(){
         return new UserResponseDTO(1L,"Test User","testuser@gmail.com", Role.USER, LocalDateTime.now());
     }
-    @Test
-    void addUser_return_200() throws Exception{
-        when(userService.addUser(any(UserRequestDTO.class)))
-                .thenReturn(getUserResponseDTO());
 
-        mockMvc.perform(
-                post("/users")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                    {
-                        "name": "Test User",
-                        "email": "testuser@gmail.com",
-                        "password": "Test123!"
-                    }
-                """)).andExpect(jsonPath("$.name").value("Test User"))
-                .andExpect(jsonPath("$.email").value("testuser@gmail.com"))
-                .andExpect(jsonPath("$.role").value("USER"));
-
-    }
-    @Test
-    void addUser_return_400() throws Exception{
-        when(userService.addUser(any(UserRequestDTO.class)))
-                .thenReturn(getUserResponseDTO());
-
-        mockMvc.perform(
-                post("/users")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                    {
-                        "name": "Test User",
-                        "email": "",
-                        "password": "Test123!"
-                    }
-                """)).andExpect(status().isBadRequest());
-        verify(userService, never()).addUser(any());
-    }
-    @Test
-    void addUser_DuplicateEmailException() throws Exception{
-        when(userService.addUser(any(UserRequestDTO.class)))
-                .thenThrow(new DuplicateEmailException("testuser@gmail.com"));
-
-        mockMvc.perform(
-                post("/users")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                    {
-                        "name": "Test User",
-                        "email": "testuser@gmail.com",
-                        "password": "Test123!"
-                    }
-                """)).andExpect(status().is(409));
-    }
     @Test
     void getUser_return_200() throws Exception {
         when(userService.getUser(1L)).thenReturn(getUserResponseDTO());
