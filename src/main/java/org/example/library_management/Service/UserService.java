@@ -1,5 +1,6 @@
 package org.example.library_management.Service;
 
+import lombok.extern.slf4j.Slf4j;
 import org.example.library_management.Config.Role;
 
 
@@ -21,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 
+@Slf4j
 @Service
 public class UserService {
 
@@ -38,12 +40,11 @@ public class UserService {
 
 @Transactional(readOnly = true)
 public UserResponseDTO getUser(long id) {
-
     User currentUser = currentUserService.getCurrentUser();
-
+    log.debug("getting user with id:{}",currentUser.getId());
     if (!currentUser.getId().equals(id)
             && currentUser.getRole() != Role.ADMIN) {
-
+        log.warn("User is trying to access another users account");
         throw new AccessDeniedException(
                 "You cannot access another user's account"
         );
@@ -51,18 +52,23 @@ public UserResponseDTO getUser(long id) {
 
     User user = userRepository.findById(id)
             .orElseThrow(() -> new UserNotFoundException(id));
-
+    log.info("User found id:{},name:{},email:{}",user.getId(),user.getName(),user.getEmail());
     return mapUserToUserResponseDTO(user);
 }
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional(readOnly = true)
     public  Page<UserResponseDTO> getAllUsers(Pageable pageable) {
-        return userRepository.findAll(pageable).map(this::mapUserToUserResponseDTO);
+        return  userRepository.findAll(pageable).map(this::mapUserToUserResponseDTO);
     }
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public void deleteUser(long id) {
-        if(!userRepository.existsById(id))throw new UserNotFoundException(id);
+        log.debug("deleting book with id:{}",id);
+        if(!userRepository.existsById(id)){
+            log.warn("no book found with id:{}",id);
+            throw new UserNotFoundException(id);
+        }
+        log.debug("book successfully deleted");
         userRepository.deleteById(id);
     }
     @Transactional
@@ -74,6 +80,7 @@ public UserResponseDTO getUser(long id) {
         if(email!=null && !email.isBlank()){
             if (userRepository.existsByEmailAndIdNot(
                     email, currentUser.getId())) {
+                log.warn("email already exists at:{}",email);
                 throw new DuplicateEmailException(email);
             }
             currentUser.setEmail(email);
@@ -82,6 +89,7 @@ public UserResponseDTO getUser(long id) {
             currentUser.setName(name);
         }
         userRepository.save(currentUser);
+        log.debug("user successfully updated:name:{},email:{},id:{}",name,email,currentUser.getId());
         return mapUserToUserResponseDTO(currentUser);
     }
 }

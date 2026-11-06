@@ -1,5 +1,6 @@
 package org.example.library_management.Service;
 
+import lombok.extern.slf4j.Slf4j;
 import org.example.library_management.Config.Role;
 import org.example.library_management.DTO.LoanRequestDTO;
 import org.example.library_management.DTO.LoanResponseDTO;
@@ -20,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 
 
+@Slf4j
 @Service
 public class LoanService {
 
@@ -41,14 +43,16 @@ public class LoanService {
     public LoanResponseDTO borrowBook(LoanRequestDTO loan) {
 
         User user = currentUserService.getCurrentUser();
-
+        log.info("borrowing book for userid:{}",user.getId());
         Book book = bookRepository.findById(loan.getBook_id()).orElseThrow(() -> new BookNotFoundException(loan.getBook_id()));
 
         if (!book.isAvailable()) {
+            log.warn("book already found at id:{}",book.getId());
             throw new BookNotAvailableException(book.getId());
         }
 
         if (loanRepository.findTotalLoansByIdAndActivity(user.getId(), false) >= 2) {
+            log.warn("User has too many active loans");
             throw new ActiveLoanException("User has too many Active Loans");
         }
 
@@ -59,7 +63,7 @@ public class LoanService {
         saveLoan.setReturned(false);
 
         loanRepository.save(saveLoan);
-
+        log.debug("loan successfully made with id:{},user id:{},book id:{}",saveLoan.getId(),saveLoan.getUser().getId(),saveLoan.getBook().getId());
         book.setAvailable(false);
 
         return mapToLoanResponseDTO(saveLoan);
@@ -73,11 +77,12 @@ public class LoanService {
         Loan foundLoan = loanRepository.findById(loanId).orElseThrow(() -> new LoanNotFoundException(loanId));
 
         if (!foundLoan.getUser().getId().equals(currentUser.getId()) && currentUser.getRole() != Role.ADMIN) {
-
+            log.warn("user at id:{} is trying to access loan that does not belong to them",currentUser.getId());
             throw new AccessDeniedException("You cannot access another user's loan");
         }
 
         if (foundLoan.isReturned()) {
+            log.warn("loan with id:{} has already been returned",loanId);
             throw new LoanAlreadyReturnedException("Loan already returned at id: " + loanId);
         }
 
@@ -92,16 +97,22 @@ public class LoanService {
     public Page<LoanResponseDTO> viewMyLoans(Pageable pageable) {
 
         User currentUser = currentUserService.getCurrentUser();
-
-        return loanRepository.findAllByUserId(currentUser.getId(), pageable)
+        log.debug("Fetching loans for user id:{}",currentUser.getId());
+        Page<LoanResponseDTO> loans= loanRepository.findAllByUserId(currentUser.getId(), pageable)
                 .map(this::mapToLoanResponseDTO);
+        log.info("Retrieved {} loans (total: {}) for user id:{}",loans.getNumberOfElements(),loans.getTotalElements(),currentUser.getId());
+        return loans;
     }
+
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional(readOnly = true)
     public Page<LoanResponseDTO> viewAllById(Long id, Pageable pageable) {
-
         Page<LoanResponseDTO> foundLoan = loanRepository.findAllByUserId(id, pageable).map(this::mapToLoanResponseDTO);
-        if (foundLoan.isEmpty()) throw new LoanNotFoundException(id);
+        if (foundLoan.isEmpty()){
+            log.warn("no loans in system");
+            throw new LoanNotFoundException(id);
+        }
+        log.info("Retrieved {} loans (total: {})",foundLoan.getNumberOfElements(),foundLoan.getTotalElements());
         return foundLoan;
     }
 }

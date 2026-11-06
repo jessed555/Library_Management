@@ -1,5 +1,6 @@
 package org.example.library_management.Service;
 
+import lombok.extern.slf4j.Slf4j;
 import org.example.library_management.DTO.BookRequestDTO;
 import org.example.library_management.DTO.BookResponseDTO;
 import org.example.library_management.Entity.Book;
@@ -28,6 +29,7 @@ import java.util.List;
  * Uses a repository layer to interact with the underlying data store.
  * All transactional boundaries are handled within the service.
  */
+@Slf4j
 @Service
 public class BookService {
     private final BookRepository bookRepository;
@@ -43,17 +45,31 @@ public class BookService {
 
     @Transactional(readOnly = true)
     public Page<BookResponseDTO> findByAuthor(String author, Pageable pageable) {
-        return bookRepository.findByAuthor(author, pageable).map(this::maptoBookResponseDTO);
+        log.debug("Finding books by author='{}', pageable={}", author, pageable);
+        Page<BookResponseDTO> result = bookRepository.findByAuthor(author, pageable).map(this::maptoBookResponseDTO);
+        log.debug("Found books by author='{}': totalElements={}, totalPages={}", author, result.getTotalElements(), result.getTotalPages());
+        return result;
     }
 
     @Transactional(readOnly = true)
     public Page<BookResponseDTO> getAllBooks(Pageable pageable) {
-        return bookRepository.findAll(pageable).map(this::maptoBookResponseDTO);
+        log.debug("Getting all books pageable={}", pageable);
+        Page<BookResponseDTO> result = bookRepository.findAll(pageable).map(this::maptoBookResponseDTO);
+        log.debug("Got all books: totalElements={}, totalPages={}", result.getTotalElements(), result.getTotalPages());
+        return result;
     }
+
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public BookResponseDTO addBook(BookRequestDTO newBook) {
-        if (bookRepository.existsByIsbn(newBook.getIsbn())) throw new DuplicateISBNException(newBook.getIsbn());
+        log.debug("Adding book request isbn='{}', title='{}', author='{}', year={}",
+                newBook.getIsbn(), newBook.getTitle(), newBook.getAuthor(), newBook.getPublished_year());
+
+        if (bookRepository.existsByIsbn(newBook.getIsbn())) {
+            log.warn("Add book rejected: duplicate isbn='{}'", newBook.getIsbn());
+            throw new DuplicateISBNException(newBook.getIsbn());
+        }
+
         Book book = new Book();
         book.setIsbn(newBook.getIsbn());
         book.setAuthor(newBook.getAuthor());
@@ -61,53 +77,83 @@ public class BookService {
         book.setTitle(newBook.getTitle());
         book.setAvailable(true);
         book.setCreatedAt(LocalDateTime.now());
+
         Book finalBook = bookRepository.save(book);
+        log.debug("Book added successfully bookId={}, isbn='{}'", finalBook.getId(), finalBook.getIsbn());
+
         return maptoBookResponseDTO(finalBook);
     }
 
     @Transactional(readOnly = true)
     public BookResponseDTO getBookById(long id) {
+        log.debug("Getting book by id={}", id);
         Book book = bookRepository.findById(id).orElseThrow(() -> new BookNotFoundException(id));
+        log.debug("Book found id={}, isbn='{}'", book.getId(), book.getIsbn());
         return maptoBookResponseDTO(book);
     }
+
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public BookResponseDTO updateBook(long id, BookRequestDTO updateBook) {
-        if (bookRepository.existsByIsbn(updateBook.getIsbn())) throw new DuplicateISBNException(updateBook.getIsbn());
+        log.debug("Updating book id={} with isbn='{}', title='{}', author='{}', year={}",
+                id, updateBook.getIsbn(), updateBook.getTitle(), updateBook.getAuthor(), updateBook.getPublished_year());
+
+        if (bookRepository.existsByIsbn(updateBook.getIsbn())) {
+            log.warn("Update book rejected: duplicate isbn='{}' (bookId={})", updateBook.getIsbn(), id);
+            throw new DuplicateISBNException(updateBook.getIsbn());
+        }
+
         Book book = bookRepository.findById(id).orElseThrow(() -> new BookNotFoundException(id));
         book.setIsbn(updateBook.getIsbn());
         book.setAuthor(updateBook.getAuthor());
         book.setPublishedYear(updateBook.getPublished_year());
         book.setTitle(updateBook.getTitle());
         bookRepository.save(book);
+
+        log.debug("Book updated successfully id={}, isbn='{}'", book.getId(), book.getIsbn());
         return maptoBookResponseDTO(book);
     }
+
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional
     public void deleteBook(long id) {
+        log.debug("Deleting book id={}", id);
+
         Book book = bookRepository.findById(id)
                 .orElseThrow(() -> new BookNotFoundException(id));
 
         bookRepository.delete(book);
+        log.debug("Book deleted successfully id={}, isbn='{}'", book.getId(), book.getIsbn());
     }
 
     @Transactional(readOnly = true)
     public Page<BookResponseDTO> getByYear(int year, Pageable pageable) {
-        return bookRepository.findByPublishedYear(year, pageable).map(this::maptoBookResponseDTO);
+        log.debug("Finding books by year={}, pageable={}", year, pageable);
+        Page<BookResponseDTO> result = bookRepository.findByPublishedYear(year, pageable).map(this::maptoBookResponseDTO);
+        log.debug("Found books by year={}: totalElements={}, totalPages={}", year, result.getTotalElements(), result.getTotalPages());
+        return result;
     }
 
     @Transactional(readOnly = true)
     public Page<BookResponseDTO> getAllAvailable(Pageable pageable) {
-        return bookRepository.findAllByAvailableIsTrue(pageable).map(this::maptoBookResponseDTO);
+        log.debug("Getting all available books pageable={}", pageable);
+        Page<BookResponseDTO> result = bookRepository.findAllByAvailableIsTrue(pageable).map(this::maptoBookResponseDTO);
+        log.debug("Got available books: totalElements={}, totalPages={}", result.getTotalElements(), result.getTotalPages());
+        return result;
     }
 
     @Transactional(readOnly = true)
     public Page<BookResponseDTO> findByStartsWith(String word, Pageable pageable) {
-        return bookRepository.findByTitleStartsWith(word, pageable).map(this::maptoBookResponseDTO);
+        log.debug("Finding books title startsWith='{}', pageable={}", word, pageable);
+        Page<BookResponseDTO> result = bookRepository.findByTitleStartsWith(word, pageable).map(this::maptoBookResponseDTO);
+        log.debug("Found books startsWith='{}': totalElements={}, totalPages={}", word, result.getTotalElements(), result.getTotalPages());
+        return result;
     }
 
     @Transactional(readOnly = true)
     public Page<BookResponseDTO> search(String author, String title, Boolean isAvailable, Integer year, Pageable pageable) {
+        log.debug("Searching books author='{}', title='{}', available={}, year={}, pageable={}",
+                author, title, isAvailable, year, pageable);
 
         List<Specification<Book>> specifications = new ArrayList<>();
 
@@ -128,6 +174,8 @@ public class BookService {
         }
         Specification<Book> spec = Specification.allOf(specifications);
 
-        return bookRepository.findAll(spec, pageable).map(this::maptoBookResponseDTO);
+        Page<BookResponseDTO> result = bookRepository.findAll(spec, pageable).map(this::maptoBookResponseDTO);
+        log.debug("Search completed: totalElements={}, totalPages={}", result.getTotalElements(), result.getTotalPages());
+        return result;
     }
 }
