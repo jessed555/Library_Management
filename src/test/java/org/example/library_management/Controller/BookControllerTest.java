@@ -44,32 +44,36 @@ public class BookControllerTest {
     private JwtAuthenticationFilter jwtAuthenticationFilter;
     @Autowired
     private MockMvc mockMvc;
-    private BookRequestDTO getRequestBook(){
-        return new BookRequestDTO("Test Title","Test Author","0123456789",2002);
+
+    private BookRequestDTO getRequestBook() {
+        return new BookRequestDTO("Test Title", "Test Author", "0123456789", 2002);
     }
-    private BookResponseDTO getResponseBook(){
-        return new BookResponseDTO(1L,"Test Title","Test Author","0123456789",2002,true,LocalDateTime.now());
+
+    private BookResponseDTO getResponseBook() {
+        return new BookResponseDTO(1L, "Test Title", "Test Author", "0123456789", 2002, true, LocalDateTime.now());
 
     }
 
     @Test
-    void getBook_ShouldReturn200() throws Exception{
+    void getBook_ShouldReturn200() throws Exception {
         when(bookService.getBookById(1L)).thenReturn(getResponseBook());
         mockMvc.perform(get("/books/1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value("Test Title"))
                 .andExpect(jsonPath("$.author").value("Test Author"));
     }
+
     @Test
-    void getBook_shouldReturn404() throws Exception{
+    void getBook_shouldReturn404() throws Exception {
         when(bookService.getBookById(1L)).thenThrow(new BookNotFoundException(1L));
         mockMvc.perform(get("/books/1"))
                 .andExpect(status().isNotFound());
     }
-    @Test
-    void getAllBooks_shouldReturn200() throws Exception{
 
-        List <BookResponseDTO> books= new ArrayList<>();
+    @Test
+    void getAllBooks_shouldReturn200() throws Exception {
+
+        List<BookResponseDTO> books = new ArrayList<>();
         books.add(getResponseBook());
         BookResponseDTO book2 = getResponseBook();
         book2.setId(2L);
@@ -77,7 +81,7 @@ public class BookControllerTest {
         book2.setTitle("Test Title2");
         book2.setIsbn("12345567890");
         books.add(book2);
-        Page<BookResponseDTO> bookPage = new PageImpl<>(books,PageRequest.of(0,2),5);
+        Page<BookResponseDTO> bookPage = new PageImpl<>(books, PageRequest.of(0, 2), 5);
         when(bookService.getAllBooks(any(Pageable.class))).thenReturn(bookPage);
         mockMvc.perform(get("/books/getAll?page=0&size=2"))
                 .andExpect(status().isOk())
@@ -89,98 +93,105 @@ public class BookControllerTest {
                 .andExpect(jsonPath("$.totalElements").value(5))
                 .andExpect(jsonPath("$.totalPages").value(3));
     }
+
     @Test
-    void addBook_shouldReturn200() throws Exception{
+    void addBook_shouldReturn200() throws Exception {
         when(bookService.addBook(any(BookRequestDTO.class)))
                 .thenReturn(getResponseBook());
 
         mockMvc.perform(
-                post("/books")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                    {
-                        "title": "Test Title",
-                        "author": "Test Author",
-                        "isbn": "1234567890",
-                        "published_year": 2002
-                    }
-                """)
-        ).andExpect(status().isOk())
+                        post("/books")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                            {
+                                                "title": "Test Title",
+                                                "author": "Test Author",
+                                                "isbn": "1234567890",
+                                                "published_year": 2002
+                                            }
+                                        """)
+                ).andExpect(status().isOk())
                 .andExpect(jsonPath("$.author").value("Test Author"))
                 .andExpect(jsonPath("$.title").value("Test Title"));
     }
+
     @Test
-    void addBook_invalidTitle_shouldReturn400() throws Exception{
+    void addBook_invalidTitle_shouldReturn400() throws Exception {
         mockMvc.perform(
                         post("/books")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
-                        {
-                            "title": "",
-                            "author": "Test Author",
-                            "isbn": "1234567890",
-                            "published_year": 2002
-                        }
-                    """)
+                                            {
+                                                "title": "",
+                                                "author": "Test Author",
+                                                "isbn": "1234567890",
+                                                "published_year": 2002
+                                            }
+                                        """)
                 )
                 .andExpect(status().isBadRequest());
     }
+
     @Test
-    void addBook_invalidIsbn_shouldReturn400() throws Exception{
+    void addBook_invalidIsbn_shouldReturn400() throws Exception {
         mockMvc.perform(
                         post("/books")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
-                        {
-                            "title": "Test Author",
-                            "author": "Test Author",
-                            "isbn": "",
-                            "published_year": 2002
-                        }
-                    """)
+                                            {
+                                                "title": "Test Author",
+                                                "author": "Test Author",
+                                                "isbn": "",
+                                                "published_year": 2002
+                                            }
+                                        """)
                 )
                 .andExpect(status().isBadRequest());
     }
+
     @Test
-    void addBook_invalidYear_shouldReturn400() throws Exception{
+    void addBook_invalidYear_shouldReturn400() throws Exception {
         mockMvc.perform(
                         post("/books")
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
-                        {
-                            "title": "Test Author",
-                            "author": "Test Author",
-                            "isbn": "1234567890",
-                            "published_year":0000
-                        }
-                    """)
+                                            {
+                                                "title": "Test Author",
+                                                "author": "Test Author",
+                                                "isbn": "1234567890",
+                                                "published_year":0000
+                                            }
+                                        """)
                 )
                 .andExpect(status().isBadRequest());
     }
+
     @Test
-    void updateBook_shouldReturn200() throws Exception{
+    void updateBook_shouldReturn200() throws Exception {
         when(bookService.updateBook(eq(1L), any(BookRequestDTO.class)))
                 .thenReturn(getResponseBook());
 
         mockMvc.perform(put("/books/1").contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {
-                            "title": "Test Title",
-                            "author": "Test Author",
-                            "isbn": "1234567890",
-                            "published_year":2002
-                        }
-                    """))
+                        .content("""
+                                    {
+                                        "title": "Test Title",
+                                        "author": "Test Author",
+                                        "isbn": "1234567890",
+                                        "published_year":2002
+                                    }
+                                """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value("Test Title"));
     }
+
     @Test
-    void deleteBook_shouldReturn204() throws Exception{
+    void deleteBook_shouldReturn204() throws Exception {
         mockMvc.perform(delete("/books/1")).andExpect(status().isNoContent());
     }
+
     @Test
-    void search_shouldAcceptFilters() throws Exception{
-        List <BookResponseDTO> books= new ArrayList<>();
+    void search_shouldAcceptFilters() throws Exception {
+        List<BookResponseDTO> books = new ArrayList<>();
         books.add(getResponseBook());
         BookResponseDTO book2 = getResponseBook();
         book2.setId(2L);
@@ -188,7 +199,7 @@ public class BookControllerTest {
         book2.setTitle("Test Title2");
         book2.setIsbn("12345567890");
         books.add(book2);
-        Page<BookResponseDTO> bookPage = new PageImpl<>(books,PageRequest.of(0,2),5);
+        Page<BookResponseDTO> bookPage = new PageImpl<>(books, PageRequest.of(0, 2), 5);
         when(bookService.search(
                 eq("2"),
                 eq("2"),
