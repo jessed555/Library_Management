@@ -58,6 +58,7 @@ public class BookServiceTest {
         assertEquals("1234567890", returnBook.getIsbn());
         assertEquals(2022, returnBook.getPublishedYear());
         assertTrue(returnBook.isAvailable());
+
     }
     @Test
     void getBookById_Failure() {
