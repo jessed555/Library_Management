@@ -1,5 +1,7 @@
 package org.example.library_management.Repository;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import org.example.library_management.Entity.Book;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -19,5 +21,6 @@ public interface BookRepository extends JpaRepository<Book,Long> , JpaSpecificat
      boolean existsByIsbn(String isbn);
      @Query("SELECT b FROM  Book b WHERE b.title LIKE CONCAT(:title, '%')")
      Page<Book> findByTitleStartsWith(@Param("title") String title, Pageable pageable);
+     boolean existsByIsbnAndIdNot(String isbn,Long id);
 
 }

@@ -30,7 +30,7 @@ public class GlobalExceptionHandler {
     }
     @ExceptionHandler(DuplicateISBNException.class)
     public ResponseEntity<String> handleDuplicateISBNException(DuplicateISBNException ex){
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+        return ResponseEntity.status(409)
                 .body(ex.getMessage());
     }
     @ExceptionHandler(DuplicateEmailException.class)
@@ -50,17 +50,17 @@ public class GlobalExceptionHandler {
     }
     @ExceptionHandler(LoanAlreadyReturnedException.class)
     public ResponseEntity<String> handleLoanAlreadyReturnedException(LoanAlreadyReturnedException ex){
-        return ResponseEntity.status(404)
+        return ResponseEntity.status(409)
                 .body(ex.getMessage());
     }
     @ExceptionHandler(BookNotAvailableException.class)
     public ResponseEntity<String> handleBookNotAvailableException(BookNotAvailableException ex){
-        return ResponseEntity.status(404)
+        return ResponseEntity.status(409)
                 .body(ex.getMessage());
     }
     @ExceptionHandler(ActiveLoanException.class)
     public ResponseEntity<String> handleActiveLoanException(ActiveLoanException ex){
-        return ResponseEntity.status(404)
+        return ResponseEntity.status(409)
                 .body(ex.getMessage());
     }
 }

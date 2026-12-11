@@ -50,10 +50,10 @@ public class UserController {
         return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
     }
 
-    @PutMapping("/updateMyProfile")
-    public ResponseEntity<UserResponseDTO> updateMyProfile(@RequestParam(required = false) String password, @RequestParam(required = false) String email, @RequestParam(required = false) String name) {
-        log.debug("Request for update personal profile:email={},name={}",email,name);
-        UserResponseDTO response = userService.updateMyProfile(password, email, name);
+    @PatchMapping("/updateMyProfile")
+    public ResponseEntity<UserResponseDTO> updateMyProfile(@Valid @RequestBody UserRequestDTO userRequestDTO) {
+        log.debug("Request for update personal profile:email={},name={}",userRequestDTO.getEmail(),userRequestDTO.getName());
+        UserResponseDTO response = userService.updateMyProfile(userRequestDTO);
         log.info("personal profile updated");
         return ResponseEntity.ok().body(response);
 

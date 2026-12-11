@@ -72,24 +72,24 @@ public UserResponseDTO getUser(long id) {
         userRepository.deleteById(id);
     }
     @Transactional
-    public UserResponseDTO updateMyProfile(String password, String email, String name) {
+    public UserResponseDTO updateMyProfile(UserRequestDTO userRequestDTO) {
         User currentUser = currentUserService.getCurrentUser();
-        if(password!=null && !password.isBlank()){
-            currentUser.setPassword(passwordEncoder.encode(password));
+        if(userRequestDTO.getPassword()!=null && !userRequestDTO.getPassword().isBlank()){
+            currentUser.setPassword(passwordEncoder.encode(userRequestDTO.getPassword()));
         }
-        if(email!=null && !email.isBlank()){
+        if(userRequestDTO.getEmail()!=null && !userRequestDTO.getEmail().isBlank()){
             if (userRepository.existsByEmailAndIdNot(
-                    email, currentUser.getId())) {
-                log.warn("email already exists at:{}",email);
-                throw new DuplicateEmailException(email);
+                    userRequestDTO.getEmail(), currentUser.getId())) {
+                log.warn("email already exists at:{}",userRequestDTO.getEmail());
+                throw new DuplicateEmailException(userRequestDTO.getEmail());
             }
-            currentUser.setEmail(email);
+            currentUser.setEmail(userRequestDTO.getEmail());
         }
-        if(name!=null && !name.isBlank()){
-            currentUser.setName(name);
+        if(userRequestDTO.getName()!=null && !userRequestDTO.getName().isBlank()){
+            currentUser.setName(userRequestDTO.getName());
         }
         userRepository.save(currentUser);
-        log.debug("user successfully updated:name:{},email:{},id:{}",name,email,currentUser.getId());
+        log.debug("user successfully updated:name:{},email:{},id:{}",userRequestDTO.getName(),userRequestDTO.getEmail(),currentUser.getId());
         return mapUserToUserResponseDTO(currentUser);
     }
 }

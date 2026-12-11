@@ -98,7 +98,7 @@ public class BookService {
         log.debug("Updating book id={} with isbn='{}', title='{}', author='{}', year={}",
                 id, updateBook.getIsbn(), updateBook.getTitle(), updateBook.getAuthor(), updateBook.getPublished_year());
 
-        if (bookRepository.existsByIsbn(updateBook.getIsbn())) {
+        if (bookRepository.existsByIsbnAndIdNot(updateBook.getIsbn(),id)) {
             log.warn("Update book rejected: duplicate isbn='{}' (bookId={})", updateBook.getIsbn(), id);
             throw new DuplicateISBNException(updateBook.getIsbn());
         }
