@@ -3,4 +3,4 @@ target/
 .idea/
 *.iml
 logs/
-.envs
+.env
