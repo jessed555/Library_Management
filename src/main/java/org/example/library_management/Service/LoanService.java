@@ -10,11 +10,10 @@ import org.example.library_management.Entity.User;
 import org.example.library_management.Exception.*;
 import org.example.library_management.Repository.BookRepository;
 import org.example.library_management.Repository.LoanRepository;
+import org.example.library_management.Repository.UserRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,27 +26,30 @@ public class LoanService {
 
     private final LoanRepository loanRepository;
     private final BookRepository bookRepository;
+    private final UserRepository userRepository;
     private final CurrentUserService currentUserService;
 
-    public LoanService(LoanRepository loanRepository, BookRepository bookRepository, CurrentUserService currentUserService) {
+    public LoanService(LoanRepository loanRepository, BookRepository bookRepository, UserRepository userRepository, CurrentUserService currentUserService) {
         this.loanRepository = loanRepository;
         this.bookRepository = bookRepository;
+        this.userRepository = userRepository;
         this.currentUserService = currentUserService;
     }
 
-    LoanResponseDTO mapToLoanResponseDTO(Loan loan) {
+    private LoanResponseDTO mapToLoanResponseDTO(Loan loan) {
         return new LoanResponseDTO(loan.getId(), loan.getUser().getId(), loan.getBook().getId(), loan.getBorrowedAt(), loan.getReturnedAt(), loan.isReturned());
     }
 
     @Transactional
     public LoanResponseDTO borrowBook(LoanRequestDTO loan) {
 
-        User user = currentUserService.getCurrentUser();
-        log.info("borrowing book for userid:{}",user.getId());
-        Book book = bookRepository.findById(loan.getBook_id()).orElseThrow(() -> new BookNotFoundException(loan.getBook_id()));
+        Long userId = currentUserService.getCurrentUser().getId();
+        log.info("borrowing book for userid:{}",userId);
+        User user = userRepository.findByIdForBorrowing(userId).orElseThrow(() -> new UserNotFoundException(userId));
+        Book book = bookRepository.findById(loan.getBookId()).orElseThrow(() -> new BookNotFoundException(loan.getBookId()));
 
         if (!book.isAvailable()) {
-            log.warn("book already found at id:{}",book.getId());
+            log.warn("book with id:{} is already on loan",book.getId());
             throw new BookNotAvailableException(book.getId());
         }
 
@@ -55,6 +57,10 @@ public class LoanService {
             log.warn("User has too many active loans");
             throw new ActiveLoanException("User has too many Active Loans");
         }
+
+
+        book.setAvailable(false);
+        bookRepository.saveAndFlush(book);
 
         Loan saveLoan = new Loan();
         saveLoan.setBorrowedAt(LocalDateTime.now());
@@ -64,7 +70,6 @@ public class LoanService {
 
         loanRepository.save(saveLoan);
         log.debug("loan successfully made with id:{},user id:{},book id:{}",saveLoan.getId(),saveLoan.getUser().getId(),saveLoan.getBook().getId());
-        book.setAvailable(false);
 
         return mapToLoanResponseDTO(saveLoan);
     }
@@ -102,17 +107,5 @@ public class LoanService {
                 .map(this::mapToLoanResponseDTO);
         log.info("Retrieved {} loans (total: {}) for user id:{}",loans.getNumberOfElements(),loans.getTotalElements(),currentUser.getId());
         return loans;
-    }
-
-    @PreAuthorize("hasRole('ADMIN')")
-    @Transactional(readOnly = true)
-    public Page<LoanResponseDTO> viewAllById(Long id, Pageable pageable) {
-        Page<LoanResponseDTO> foundLoan = loanRepository.findAllByUserId(id, pageable).map(this::mapToLoanResponseDTO);
-        if (foundLoan.isEmpty()){
-            log.warn("no loans in system");
-            throw new LoanNotFoundException(id);
-        }
-        log.info("Retrieved {} loans (total: {})",foundLoan.getNumberOfElements(),foundLoan.getTotalElements());
-        return foundLoan;
     }
 }

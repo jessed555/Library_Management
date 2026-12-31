@@ -7,7 +7,9 @@ import org.example.library_management.Entity.Book;
 
 import org.example.library_management.Exception.BookNotFoundException;
 import org.example.library_management.Exception.DuplicateISBNException;
+import org.example.library_management.Exception.HasLoansException;
 import org.example.library_management.Repository.BookRepository;
+import org.example.library_management.Repository.LoanRepository;
 import org.example.library_management.Specification.BookSpecification;
 import org.springframework.data.domain.Page;
 
@@ -33,23 +35,17 @@ import java.util.List;
 @Service
 public class BookService {
     private final BookRepository bookRepository;
+    private final LoanRepository loanRepository;
 
-    public BookResponseDTO maptoBookResponseDTO(Book book) {
+    private BookResponseDTO maptoBookResponseDTO(Book book) {
         return new BookResponseDTO(book.getId(), book.getTitle(), book.getAuthor(), book.getIsbn(), book.getPublishedYear(), book.isAvailable(), book.getCreatedAt());
     }
 
-    public BookService(BookRepository bookRepository) {
+    public BookService(BookRepository bookRepository, LoanRepository loanRepository) {
         this.bookRepository = bookRepository;
+        this.loanRepository = loanRepository;
     }
 
-
-    @Transactional(readOnly = true)
-    public Page<BookResponseDTO> findByAuthor(String author, Pageable pageable) {
-        log.debug("Finding books by author='{}', pageable={}", author, pageable);
-        Page<BookResponseDTO> result = bookRepository.findByAuthor(author, pageable).map(this::maptoBookResponseDTO);
-        log.debug("Found books by author='{}': totalElements={}, totalPages={}", author, result.getTotalElements(), result.getTotalPages());
-        return result;
-    }
 
     @Transactional(readOnly = true)
     public Page<BookResponseDTO> getAllBooks(Pageable pageable) {
@@ -63,7 +59,7 @@ public class BookService {
     @Transactional
     public BookResponseDTO addBook(BookRequestDTO newBook) {
         log.debug("Adding book request isbn='{}', title='{}', author='{}', year={}",
-                newBook.getIsbn(), newBook.getTitle(), newBook.getAuthor(), newBook.getPublished_year());
+                newBook.getIsbn(), newBook.getTitle(), newBook.getAuthor(), newBook.getPublishedYear());
 
         if (bookRepository.existsByIsbn(newBook.getIsbn())) {
             log.warn("Add book rejected: duplicate isbn='{}'", newBook.getIsbn());
@@ -73,7 +69,7 @@ public class BookService {
         Book book = new Book();
         book.setIsbn(newBook.getIsbn());
         book.setAuthor(newBook.getAuthor());
-        book.setPublishedYear(newBook.getPublished_year());
+        book.setPublishedYear(newBook.getPublishedYear());
         book.setTitle(newBook.getTitle());
         book.setAvailable(true);
         book.setCreatedAt(LocalDateTime.now());
@@ -96,7 +92,7 @@ public class BookService {
     @Transactional
     public BookResponseDTO updateBook(long id, BookRequestDTO updateBook) {
         log.debug("Updating book id={} with isbn='{}', title='{}', author='{}', year={}",
-                id, updateBook.getIsbn(), updateBook.getTitle(), updateBook.getAuthor(), updateBook.getPublished_year());
+                id, updateBook.getIsbn(), updateBook.getTitle(), updateBook.getAuthor(), updateBook.getPublishedYear());
 
         if (bookRepository.existsByIsbnAndIdNot(updateBook.getIsbn(),id)) {
             log.warn("Update book rejected: duplicate isbn='{}' (bookId={})", updateBook.getIsbn(), id);
@@ -106,7 +102,7 @@ public class BookService {
         Book book = bookRepository.findById(id).orElseThrow(() -> new BookNotFoundException(id));
         book.setIsbn(updateBook.getIsbn());
         book.setAuthor(updateBook.getAuthor());
-        book.setPublishedYear(updateBook.getPublished_year());
+        book.setPublishedYear(updateBook.getPublishedYear());
         book.setTitle(updateBook.getTitle());
         bookRepository.save(book);
 
@@ -122,30 +118,20 @@ public class BookService {
         Book book = bookRepository.findById(id)
                 .orElseThrow(() -> new BookNotFoundException(id));
 
+        // Loans point at the book, so deleting it would break the loan history
+        if (loanRepository.existsByBookId(id)) {
+            log.warn("Delete book rejected: book id={} has loans", id);
+            throw new HasLoansException("Book with id " + id + " cannot be deleted because it has loans");
+        }
+
         bookRepository.delete(book);
         log.debug("Book deleted successfully id={}, isbn='{}'", book.getId(), book.getIsbn());
     }
 
     @Transactional(readOnly = true)
-    public Page<BookResponseDTO> getByYear(int year, Pageable pageable) {
-        log.debug("Finding books by year={}, pageable={}", year, pageable);
-        Page<BookResponseDTO> result = bookRepository.findByPublishedYear(year, pageable).map(this::maptoBookResponseDTO);
-        log.debug("Found books by year={}: totalElements={}, totalPages={}", year, result.getTotalElements(), result.getTotalPages());
-        return result;
-    }
-
-    @Transactional(readOnly = true)
-    public Page<BookResponseDTO> getAllAvailable(Pageable pageable) {
-        log.debug("Getting all available books pageable={}", pageable);
-        Page<BookResponseDTO> result = bookRepository.findAllByAvailableIsTrue(pageable).map(this::maptoBookResponseDTO);
-        log.debug("Got available books: totalElements={}, totalPages={}", result.getTotalElements(), result.getTotalPages());
-        return result;
-    }
-
-    @Transactional(readOnly = true)
     public Page<BookResponseDTO> findByStartsWith(String word, Pageable pageable) {
         log.debug("Finding books title startsWith='{}', pageable={}", word, pageable);
-        Page<BookResponseDTO> result = bookRepository.findByTitleStartsWith(word, pageable).map(this::maptoBookResponseDTO);
+        Page<BookResponseDTO> result = bookRepository.findByTitleStartsWithIgnoreCase(word, pageable).map(this::maptoBookResponseDTO);
         log.debug("Found books startsWith='{}': totalElements={}, totalPages={}", word, result.getTotalElements(), result.getTotalPages());
         return result;
     }

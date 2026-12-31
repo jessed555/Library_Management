@@ -1,10 +1,8 @@
 package org.example.library_management.Controller;
 
 import jakarta.validation.Valid;
-
-
 import lombok.extern.slf4j.Slf4j;
-import org.example.library_management.DTO.UserRequestDTO;
+import org.example.library_management.DTO.UpdateProfilePatchDTO;
 import org.example.library_management.DTO.UserResponseDTO;
 import org.example.library_management.Service.UserService;
 import org.springframework.data.domain.Page;
@@ -12,8 +10,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
-import javax.lang.model.element.NestingKind;
 
 @Slf4j
 @RestController
@@ -50,10 +46,10 @@ public class UserController {
         return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
     }
 
-    @PatchMapping("/updateMyProfile")
-    public ResponseEntity<UserResponseDTO> updateMyProfile(@Valid @RequestBody UserRequestDTO userRequestDTO) {
-        log.debug("Request for update personal profile:email={},name={}",userRequestDTO.getEmail(),userRequestDTO.getName());
-        UserResponseDTO response = userService.updateMyProfile(userRequestDTO);
+    @PatchMapping("/me")
+    public ResponseEntity<UserResponseDTO> updateMyProfile(@Valid @RequestBody UpdateProfilePatchDTO updateProfilePatchDTO) {
+        log.debug("Request for update personal profile");
+        UserResponseDTO response = userService.updateMyProfile(updateProfilePatchDTO);
         log.info("personal profile updated");
         return ResponseEntity.ok().body(response);
 

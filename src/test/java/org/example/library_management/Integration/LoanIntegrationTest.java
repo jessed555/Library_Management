@@ -1,188 +1,201 @@
 package org.example.library_management.Integration;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-
+import jakarta.persistence.EntityManagerFactory;
 import org.example.library_management.Config.Role;
+import org.example.library_management.DTO.LoanResponseDTO;
 import org.example.library_management.Entity.Book;
 import org.example.library_management.Entity.Loan;
 import org.example.library_management.Entity.User;
-import org.example.library_management.Repository.BookRepository;
-import org.example.library_management.Repository.LoanRepository;
-import org.example.library_management.Repository.UserRepository;
-
-import org.junit.jupiter.api.AfterEach;
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
-
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.http.MediaType;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.MvcResult;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.springframework.test.web.servlet.client.RestTestClient;
 
-import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
-import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest
-@AutoConfigureMockMvc(addFilters = false)
-@ActiveProfiles("test")
-@Testcontainers
-class LoanIntegrationTest {
-
-    @Container
-    @ServiceConnection
-    static PostgreSQLContainer postgres =
-            new PostgreSQLContainer("postgres:17")
-                    .withDatabaseName("library_test")
-                    .withUsername("test")
-                    .withPassword("test");
+class LoanIntegrationTest extends ApiIntegrationTest {
 
     @Autowired
-    private MockMvc mockMvc;
+    private EntityManagerFactory entityManagerFactory;
 
-    @Autowired
-    private UserRepository userRepository;
-
-    @Autowired
-    private BookRepository bookRepository;
-
-    @Autowired
-    private LoanRepository loanRepository;
-
-    private final ObjectMapper objectMapper = new  ObjectMapper();
-
-    private User testUser;
-    private Book testBook;
+    private User user;
+    private String token;
 
     @BeforeEach
-    void setUp() {
-
-        testUser = new User();
-        testUser.setName("Loan Test User");
-        testUser.setEmail("loan-" + UUID.randomUUID() + "@test.com");
-        testUser.setPassword("test-password");
-        testUser.setRole(Role.USER);
-        testUser.setCreatedAt(LocalDateTime.now());
-
-        testUser = userRepository.save(testUser);
-
-        testBook = new Book();
-        testBook.setTitle("Integration Test Book");
-        testBook.setAuthor("Test Author");
-        testBook.setIsbn("978" + UUID.randomUUID()
-                .toString()
-                .replace("-", "")
-                .substring(0, 10));        testBook.setPublishedYear(2022);
-        testBook.setAvailable(true);
-        testBook.setCreatedAt(LocalDateTime.now());
-
-        testBook = bookRepository.save(testBook);
-
-        SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken(
-                        testUser,
-                        null,
-                        List.of(new SimpleGrantedAuthority("ROLE_USER"))
-                )
-        );
+    void logIn() {
+        user = saveUser("user@test.com", Role.USER);
+        token = tokenFor(user);
     }
 
-    @AfterEach
-    void tearDown() {
-        SecurityContextHolder.clearContext();
+    private RestTestClient.ResponseSpec borrow(Book book, String token) {
+        return post("/loans", token, "{\"bookId\": %d}".formatted(book.getId()));
+    }
+
+    private Long borrowSuccessfully(Book book, String token) {
+        return borrow(book, token).expectStatus().isCreated()
+                .expectBody(LoanResponseDTO.class).returnResult().getResponseBody().getId();
+    }
+
+    private boolean isAvailable(Book book) {
+        return bookRepository.findById(book.getId()).orElseThrow().isAvailable();
     }
 
     @Test
-    void borrowBook_success() throws Exception {
+    void borrowReturnAndBorrowAgain() {
+        Book book = saveBook("Test Book");
 
-        MvcResult result = mockMvc.perform(post("/loans/borrow")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                            {
-                                "book_id": %d
-                            }
-                            """.formatted(testBook.getId())))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.bookId").value(testBook.getId()))
-                .andExpect(jsonPath("$.userId").value(testUser.getId()))
-                .andExpect(jsonPath("$.returned").value(false))
-                .andReturn();
+        Long loanId = borrowSuccessfully(book, token);
+        assertFalse(isAvailable(book));
+        borrow(book, token).expectStatus().isEqualTo(409);
 
-        long loanId = objectMapper
-                .readTree(result.getResponse().getContentAsString())
-                .get("id").asLong();
+        put("/loans/" + loanId + "/return", token, null).expectStatus().isNoContent();
+        Loan returned = loanRepository.findById(loanId).orElseThrow();
+        assertTrue(returned.isReturned());
+        assertNotNull(returned.getReturnedAt());
+        assertTrue(isAvailable(book));
 
-        Loan savedLoan = loanRepository.findById(loanId).orElseThrow();
-        Book savedBook = bookRepository.findById(testBook.getId()).orElseThrow();
-
-        assertEquals(testUser.getId(), savedLoan.getUser().getId());
-        assertEquals(testBook.getId(), savedLoan.getBook().getId());
-        assertNotNull(savedLoan.getBorrowedAt());
-        assertFalse(savedLoan.isReturned());
-        assertFalse(savedBook.isAvailable());
+        borrowSuccessfully(book, token);
+        // Returning the old loan twice must not free the book, which is on loan again
+        put("/loans/" + loanId + "/return", token, null).expectStatus().isEqualTo(409);
+        assertFalse(isAvailable(book));
     }
 
     @Test
-    void returnBook_success() throws Exception {
+    void thirdActiveLoanIsRefusedUntilOneIsReturned() {
+        Long firstLoan = borrowSuccessfully(saveBook("Book 1"), token);
+        borrowSuccessfully(saveBook("Book 2"), token);
+        Book third = saveBook("Book 3");
 
-        var result = mockMvc.perform(post("/loans/borrow")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                            {
-                                "book_id": %d
-                            }
-                            """.formatted(testBook.getId())))
-                .andExpect(status().isCreated())
-                .andReturn();
+        borrow(third, token).expectStatus().isEqualTo(409);
+        assertTrue(isAvailable(third));
 
-        long loanId = objectMapper
-                .readTree(result.getResponse().getContentAsString())
-                .get("id").asLong();
-
-        mockMvc.perform(put("/loans/return/" + loanId))
-                .andExpect(status().isNoContent());
-
-        Loan returnedLoan = loanRepository.findById(loanId).orElseThrow();
-        Book returnedBook = bookRepository.findById(testBook.getId()).orElseThrow();
-
-        assertTrue(returnedLoan.isReturned());
-        assertNotNull(returnedLoan.getReturnedAt());
-        assertTrue(returnedBook.isAvailable());
+        put("/loans/" + firstLoan + "/return", token, null).expectStatus().isNoContent();
+        borrow(third, token).expectStatus().isCreated();
     }
 
     @Test
-    void viewMyLoans_success() throws Exception {
+    void onlyTheOwnerOrAnAdminCanReturnALoan() {
+        String otherUser = tokenFor(saveUser("other@test.com", Role.USER));
+        String admin = tokenFor(saveUser("admin@test.com", Role.ADMIN));
+        Book book = saveBook("Test Book");
+        Long loanId = borrowSuccessfully(book, token);
 
-        mockMvc.perform(post("/loans/borrow")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                            {
-                                "book_id": %d
-                            }
-                            """.formatted(testBook.getId())))
-                .andExpect(status().isCreated());
+        put("/loans/" + loanId + "/return", otherUser, null).expectStatus().isForbidden();
+        assertFalse(isAvailable(book));
 
-        mockMvc.perform(get("/loans/viewMyLoans")
-                        .param("page", "0")
-                        .param("size", "10"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content.length()").value(1))
-                .andExpect(jsonPath("$.content[0].userId").value(testUser.getId()))
-                .andExpect(jsonPath("$.content[0].bookId").value(testBook.getId()))
-                .andExpect(jsonPath("$.content[0].returned").value(false));
+        put("/loans/" + loanId + "/return", admin, null).expectStatus().isNoContent();
+        assertTrue(isAvailable(book));
+    }
+
+    @Test
+    void missingBookOrLoan_returns404() {
+        post("/loans", token, "{\"bookId\": 999999}").expectStatus().isNotFound();
+        put("/loans/999999/return", token, null).expectStatus().isNotFound();
+    }
+
+    @Test
+    void myLoans_showsOnlyMine() {
+        User other = saveUser("other@test.com", Role.USER);
+        Book mine = saveBook("Mine");
+        saveReturnedLoan(user, mine);
+        saveReturnedLoan(other, saveBook("Theirs"));
+
+        get("/loans/me", token).expectStatus().isOk().expectBody()
+                .jsonPath("$.totalElements").isEqualTo(1)
+                .jsonPath("$.content[0].userId").isEqualTo(user.getId().intValue())
+                .jsonPath("$.content[0].bookId").isEqualTo(mine.getId().intValue());
+    }
+
+    @Test
+    void myLoans_doesNotRunOneQueryPerLoan() {
+        for (int i = 0; i < 15; i++) {
+            saveReturnedLoan(user, saveBook("Book " + i));
+        }
+        Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        statistics.setStatisticsEnabled(true);
+        try {
+            statistics.clear();
+            get("/loans/me?size=10", token).expectStatus().isOk().expectBody()
+                    .jsonPath("$.content.length()").isEqualTo(10);
+            // 1 for the logged-in user, 1 for the page of loans, 1 for the total count
+            assertEquals(3, statistics.getPrepareStatementCount());
+        } finally {
+            statistics.setStatisticsEnabled(false);
+        }
+    }
+
+    // ---------- Requests at the same time (@Version) ----------
+
+    /** Starts every request at the same moment and returns their status codes in order. */
+    private List<Integer> sendTogether(List<Callable<Integer>> requests) throws Exception {
+        try (ExecutorService threads = Executors.newFixedThreadPool(requests.size())) {
+            CountDownLatch start = new CountDownLatch(1);
+            List<Future<Integer>> running = new ArrayList<>();
+            for (Callable<Integer> request : requests) {
+                running.add(threads.submit(() -> {
+                    start.await();
+                    return request.call();
+                }));
+            }
+            start.countDown();
+            List<Integer> statuses = new ArrayList<>();
+            for (Future<Integer> request : running) {
+                statuses.add(request.get());
+            }
+            return statuses;
+        }
+    }
+
+    private int borrowStatus(Book book, String token) {
+        return borrow(book, token).returnResult(String.class).getStatus().value();
+    }
+
+    @RepeatedTest(5)
+    void eightUsersBorrowTheSameBook_onlyOneGetsIt() throws Exception {
+        Book book = saveBook("Popular Book");
+        List<Callable<Integer>> requests = new ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            String borrower = tokenFor(saveUser("racer" + i + "@test.com", Role.USER));
+            requests.add(() -> borrowStatus(book, borrower));
+        }
+
+        List<Integer> statuses = sendTogether(requests);
+
+        assertEquals(1, Collections.frequency(statuses, 201), "statuses: " + statuses);
+        assertEquals(7, Collections.frequency(statuses, 409), "statuses: " + statuses);
+        assertEquals(1, loanRepository.count());
+        assertFalse(isAvailable(book));
+    }
+
+    @RepeatedTest(5)
+    void oneUserBorrowsManyBooksAtOnce_cannotPassTheLimit() throws Exception {
+        List<Book> books = new ArrayList<>();
+        List<Callable<Integer>> requests = new ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            Book book = saveBook("Book " + i);
+            books.add(book);
+            requests.add(() -> borrowStatus(book, token));
+        }
+
+        List<Integer> statuses = sendTogether(requests);
+
+        int borrowed = Collections.frequency(statuses, 201);
+        assertTrue(borrowed == 1 || borrowed == 2, "statuses: " + statuses);
+        assertEquals(8 - borrowed, Collections.frequency(statuses, 409), "statuses: " + statuses);
+        assertEquals(borrowed, loanRepository.findTotalLoansByIdAndActivity(user.getId(), false));
+        // A refused request must be rolled back completely, so its book is still available
+        assertEquals(8 - borrowed, books.stream().filter(this::isAvailable).count());
     }
 }

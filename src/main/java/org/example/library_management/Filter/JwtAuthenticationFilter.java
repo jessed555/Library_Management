@@ -51,10 +51,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
             // 2. Inner try/catch isolates JWT errors without aborting the filter chain prematurely
             try {
-                String email = jwtService.extractUsername(token);
-                User user = userRepository.findByEmail(email);
+                Long userId = jwtService.extractUserId(token);
+                User user = userRepository.findById(userId).orElse(null);
 
-                if (user != null && jwtService.isTokenValid(token, user)) {
+                if (user != null) {
                     UsernamePasswordAuthenticationToken authenticationToken =
                             new UsernamePasswordAuthenticationToken(
                                     user,
@@ -66,8 +66,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
                     SecurityContextHolder.getContext().setAuthentication(authenticationToken);
 
-                    // Optional: Add the authenticated user's email to MDC for downstream logs
-                    MDC.put("userEmail", user.getEmail());
+                    // Add the authenticated user's id to MDC for downstream logs
+                    MDC.put("userId", user.getId().toString());
                 }
 
             } catch (JwtException | IllegalArgumentException e) {
@@ -75,7 +75,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 SecurityContextHolder.clearContext();
             }
 
-            // 3. Controllers & Services execute here while traceId and userEmail are active in MDC
+            // 3. Controllers & Services execute here while traceId and userId are active in MDC
             filterChain.doFilter(request, response);
 
         } finally {

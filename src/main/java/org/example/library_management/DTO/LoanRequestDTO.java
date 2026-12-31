@@ -1,6 +1,5 @@
 package org.example.library_management.DTO;
 
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import lombok.AllArgsConstructor;
@@ -14,6 +13,5 @@ public class LoanRequestDTO {
 
     @NotNull(message = "book id cannot be blank")
     @Positive(message = "book id must be greater than 0")
-    private Long book_id;
-
+    private Long bookId;
 }
