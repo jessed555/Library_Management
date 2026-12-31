@@ -1,122 +1,134 @@
 package org.example.library_management.Integration;
 
-
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.io.Decoders;
+import io.jsonwebtoken.security.Keys;
+import org.example.library_management.Config.Role;
+import org.example.library_management.Entity.User;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.http.MediaType;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.MvcResult;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
-import org.testcontainers.shaded.com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpMethod;
 
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import java.util.Date;
 
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+class SecurityIntegrationTest extends ApiIntegrationTest {
 
-@SpringBootTest
-@AutoConfigureMockMvc
-@ActiveProfiles("test")
-@Testcontainers
-class SecurityIntegrationTest {
+    @Value("${jwt.secret}")
+    private String jwtSecret;
 
-    @Container
-    @ServiceConnection
-    static PostgreSQLContainer postgres =
-            new PostgreSQLContainer("postgres:17")
-                    .withDatabaseName("library_test")
-                    .withUsername("test")
-                    .withPassword("test");
-
-    @Autowired
-    private MockMvc mockMvc;
-
-    private final ObjectMapper objectMapper = new ObjectMapper();
-
-    @Test
-    void registrationLoginAndJwtAuthentication() throws Exception {
-
-        mockMvc.perform(post("/auth/register")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                    {
-                        "name": "Security Test",
-                        "email": "securitytest@test.com",
-                        "password": "tester123!"
-                    }
-                    """))
-                .andExpect(status().isCreated());
-
-        MvcResult loginResult = mockMvc.perform(post("/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                    {
-                        "email": "securitytest@test.com",
-                        "password": "tester123!"
-                    }
-                    """))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.tokenType").value("Bearer"))
-                .andReturn();
-
-        String token = objectMapper
-                .readTree(loginResult.getResponse().getContentAsString())
-                .get("token")
-                .asText();
-
-        // A valid token should allow access.
-        mockMvc.perform(get("/books/getAll")
-                        .header("Authorization", "Bearer " + token))
-                .andExpect(status().isOk());
-
-        //  No token should be rejected.
-        mockMvc.perform(get("/books"))
-                .andExpect(status().isUnauthorized());
-
-        //  An invalid token should be rejected.
-        mockMvc.perform(get("/books")
-                        .header("Authorization", "Bearer invalid.token.value"))
-                .andExpect(status().isUnauthorized());
+    private String token(String subject, long expiresInMs) {
+        return Jwts.builder().subject(subject)
+                .expiration(new Date(System.currentTimeMillis() + expiresInMs))
+                .signWith(Keys.hmacShaKeyFor(Decoders.BASE64.decode(jwtSecret))).compact();
     }
+
     @Test
-    void regularUserCannotDeleteUser() throws Exception {
+    void registerThenLoginThenUseToken() {
+        post("/auth/register", null, """
+                {"name": "Security Test", "email": "security@test.com", "password": "password1"}
+                """).expectStatus().isCreated();
 
-        mockMvc.perform(post("/auth/register")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                {
-                    "name": "Regular User",
-                    "email": "regular@test.com",
-                    "password": "tester123!"
-                }
-                """));
+        String token = tokenFor(userRepository.findByEmail("security@test.com"));
 
-        MvcResult result = mockMvc.perform(post("/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                {
-                    "email": "regular@test.com",
-                    "password": "tester123!"
-                }
-                """))
-                .andExpect(status().isOk())
-                .andReturn();
+        get("/books", token).expectStatus().isOk();
+    }
 
-        String token = objectMapper
-                .readTree(result.getResponse().getContentAsString())
-                .get("token").asText();
+    @ParameterizedTest
+    @CsvSource({"GET,/books", "GET,/loans/me", "GET,/users", "DELETE,/books/1", "PATCH,/users/me"})
+    void withoutToken_returns401(String method, String path) {
+        send(HttpMethod.valueOf(method), path, null, null).expectStatus().isUnauthorized();
+    }
 
-        // Attempt to delete a user
-        mockMvc.perform(delete("/users/1")
-                        .header("Authorization", "Bearer " + token))
-                .andExpect(status().isForbidden());
+    @Test
+    void badTokens_return401() {
+        User user = saveUser("user@test.com", Role.USER);
+        String id = user.getId().toString();
+
+        get("/books", token(id, 60_000)).expectStatus().isOk();
+        get("/books", token(id, -60_000)).expectStatus().isUnauthorized();       // expired
+        get("/books", "invalid.token.value").expectStatus().isUnauthorized();
+        get("/books", token(id, 60_000) + "x").expectStatus().isUnauthorized();  // signature changed
+        get("/books", token("user@test.com", 60_000)).expectStatus().isUnauthorized(); // old email based token
+    }
+
+    @Test
+    void tokenOfDeletedUser_returns401() {
+        User user = saveUser("user@test.com", Role.USER);
+        String token = tokenFor(user);
+        userRepository.deleteById(user.getId());
+
+        get("/books", token).expectStatus().isUnauthorized();
+    }
+
+    @Test
+    void wrongPasswordAndUnknownEmail_return401() {
+        saveUser("user@test.com", Role.USER);
+
+        login("user@test.com", "wrong-password").expectStatus().isUnauthorized();
+        login("nobody@test.com", PASSWORD).expectStatus().isUnauthorized();
+    }
+
+    // ---------- Regression: these all used to come back as an empty 401 ----------
+
+    @ParameterizedTest
+    @CsvSource({"GET,/users", "DELETE,/users/1", "DELETE,/books/1"})
+    void normalUserOnAdminEndpoint_returns403(String method, String path) {
+        String token = tokenFor(saveUser("user@test.com", Role.USER));
+
+        send(HttpMethod.valueOf(method), path, token, null)
+                .expectStatus().isForbidden()
+                .expectBody().jsonPath("$.status").isEqualTo(403);
+    }
+
+    @Test
+    void normalUserAddingOrEditingBook_returns403() {
+        String token = tokenFor(saveUser("user@test.com", Role.USER));
+        String book = """
+                {"title": "The Hobbit", "author": "J.R.R. Tolkien", "isbn": "9780547928227", "publishedYear": 1937}
+                """;
+
+        post("/books", token, book).expectStatus().isForbidden();
+        put("/books/1", token, book).expectStatus().isForbidden();
+    }
+
+    @Test
+    void malformedJson_returns400() {
+        String token = tokenFor(saveUser("admin@test.com", Role.ADMIN));
+        post("/books", token, "{bad").expectStatus().isBadRequest();
+        post("/auth/login", null, "{bad").expectStatus().isBadRequest();
+    }
+
+    @Test
+    void idThatIsNotANumber_returns400() {
+        String token = tokenFor(saveUser("user@test.com", Role.USER));
+        get("/books/abc", token).expectStatus().isBadRequest();
+    }
+
+    @Test
+    void unknownUrl_returns404() {
+        String token = tokenFor(saveUser("user@test.com", Role.USER));
+        get("/nope", token).expectStatus().isNotFound();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/books", "/books/search", "/books/startsWith/a", "/loans/me", "/users"})
+    void sortByUnknownField_returns400NamingTheField(String path) {
+        String token = tokenFor(saveUser("admin@test.com", Role.ADMIN));
+
+        String message = get(path + "?sort=nope", token).expectStatus().isBadRequest()
+                .expectBody(String.class).returnResult().getResponseBody();
+        assertTrue(message.contains("nope"), message);
+
+        get(path + "?sort=id,desc", token).expectStatus().isOk();
+    }
+
+    @Test
+    void openingErrorPageDirectly_stillNeedsLogin() {
+        get("/error", null).expectStatus().isUnauthorized();
     }
 }

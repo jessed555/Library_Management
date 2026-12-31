@@ -32,17 +32,15 @@ public class AuthenticationService {
     }
 
     private LoginResponseDTO mapUserToLoginResponseDTO(User user){
-        log.debug("Generating login response token for userId={}, email={}", user.getId(), user.getEmail());
+        log.debug("Generating login response token for userId={}", user.getId());
         String token = jwtService.generateToken(user);
         return new LoginResponseDTO(token,"Bearer");
     }
 
     @Transactional
     public LoginResponseDTO register(RegisterRequestDTO registerRequestDTO) {
-        log.debug("Register attempt email={}", registerRequestDTO.getEmail());
-
-        if (userRepository.existsByEmail(registerRequestDTO.getEmail())) {
-            log.warn("Register rejected: duplicate email={}", registerRequestDTO.getEmail());
+        if (userRepository.existsByEmail(User.normalizeEmail(registerRequestDTO.getEmail()))) {
+            log.warn("Register rejected: email already in use");
             throw new DuplicateEmailException(registerRequestDTO.getEmail());
         }
 
@@ -52,38 +50,34 @@ public class AuthenticationService {
         user.setEmail(registerRequestDTO.getEmail());
         user.setRole(Role.USER);
 
-        log.debug("Encoding password for new user email={}", registerRequestDTO.getEmail());
         String hashedPassword = passwordEncoder.encode(registerRequestDTO.getPassword());
         user.setPassword(hashedPassword);
 
         userRepository.save(user);
-        log.debug("User persisted successfully userId={}, email={}", user.getId(), user.getEmail());
+        log.debug("User persisted successfully userId={}", user.getId());
 
         return mapUserToLoginResponseDTO(user);
     }
 
     @Transactional(readOnly = true)
     public LoginResponseDTO login(LoginRequestDTO loginRequestDTO){
-        log.debug("Login attempt email={}", loginRequestDTO.getEmail());
-
-        User user = userRepository.findByEmail(loginRequestDTO.getEmail());
+        User user = userRepository.findByEmail(User.normalizeEmail(loginRequestDTO.getEmail()));
         if (user == null) {
-            log.warn("Login failed: user not found email={}", loginRequestDTO.getEmail());
+            log.warn("Login failed: no account with that email");
             throw new BadCredentialsException("invalid email or password");
         }
 
-        log.debug("Verifying password for userId={}, email={}", user.getId(), user.getEmail());
         boolean matches = passwordEncoder.matches(
                 loginRequestDTO.getPassword(),
                 user.getPassword()
         );
 
         if (!matches) {
-            log.warn("Login failed: bad credentials userId={}, email={}", user.getId(), user.getEmail());
+            log.warn("Login failed: wrong password for userId={}", user.getId());
             throw new BadCredentialsException("invalid email or password");
         }
 
-        log.debug("Login successful userId={}, email={}", user.getId(), user.getEmail());
+        log.debug("Login successful userId={}", user.getId());
         return mapUserToLoginResponseDTO(user);
     }
-}
+}

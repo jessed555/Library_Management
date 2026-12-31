@@ -14,14 +14,17 @@ public class Book {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    Long id;
-    String title;
-    String author;
-    String isbn;
+    private Long id;
+    private String title;
+    private String author;
+    private String isbn;
     @Column(name = "published_year")
-    int publishedYear;
+    private int publishedYear;
 
-    boolean available;
+    private boolean available;
     @Column(name = "created_at")
-    LocalDateTime createdAt;
+    private LocalDateTime createdAt;
+
+    @Version
+    private long version;
 }

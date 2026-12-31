@@ -21,21 +21,21 @@ public class AuthenticationController {
 
     @PostMapping("/register")
     public ResponseEntity<LoginResponseDTO> register(@Valid @RequestBody RegisterRequestDTO registerRequestDTO){
-        log.debug("Auth register request received email={}", registerRequestDTO.getEmail());
+        log.debug("Auth register request received");
 
         LoginResponseDTO response = authenticationService.register(registerRequestDTO);
 
-        log.debug("Auth register request completed successfully email={}", registerRequestDTO.getEmail());
+        log.debug("Auth register request completed successfully");
         return ResponseEntity.status(201).body(response);
     }
 
     @PostMapping("/login")
     public ResponseEntity<LoginResponseDTO> login(@Valid @RequestBody LoginRequestDTO loginRequestDTO){
-        log.debug("Auth login request received email={}", loginRequestDTO.getEmail());
+        log.debug("Auth login request received");
 
         LoginResponseDTO response = authenticationService.login(loginRequestDTO);
 
-        log.debug("Auth login request completed successfully email={}", loginRequestDTO.getEmail());
+        log.debug("Auth login request completed successfully");
         return ResponseEntity.ok().body(response);
     }
-}
+}

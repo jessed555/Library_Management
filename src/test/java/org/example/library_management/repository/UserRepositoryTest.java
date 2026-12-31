@@ -1,66 +1,79 @@
 package org.example.library_management.repository;
 
+import org.example.library_management.Config.PostgresTestConfig;
 import org.example.library_management.Config.Role;
 import org.example.library_management.Entity.User;
 import org.example.library_management.Repository.UserRepository;
-import static org.junit.jupiter.api.Assertions.*;
-
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
-import org.springframework.test.context.ActiveProfiles;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.time.LocalDateTime;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 @DataJpaTest
-@ActiveProfiles("test")
-@Testcontainers
+@Import(PostgresTestConfig.class)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 class UserRepositoryTest {
 
-    @Container
-    @ServiceConnection
-    static PostgreSQLContainer postgres =
-            new PostgreSQLContainer("postgres:17")
-                    .withDatabaseName("library_test")
-                    .withUsername("test")
-                    .withPassword("test");
     @Autowired
     private UserRepository userRepository;
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
-    private User newUser(){
+    private User saved;
+
+    private User newUser(String email) {
         User user = new User();
-        user.setPassword("asd123!");
-        user.setCreatedAt(LocalDateTime.now());
-        user.setName("TestUser");
-        user.setEmail("TestEmail123@gmail.com");
+        user.setName("Test User");
+        user.setEmail(email);
+        user.setPassword("hash");
         user.setRole(Role.USER);
+        user.setCreatedAt(LocalDateTime.now());
         return user;
     }
-    @Test
-    void existsByEmail_success(){
-        User user = newUser();
-        userRepository.save(user);
-        boolean response=userRepository.existsByEmail(user.getEmail());
-        assertTrue(response);
+
+    @BeforeEach
+    void setUp() {
+        saved = userRepository.saveAndFlush(newUser("User@Test.com"));
     }
+
     @Test
-    void existsByEmail_False(){
-        boolean response = userRepository.existsByEmail("TestEmail1234151231254125123");
-        assertFalse(response);
+    void findByEmail_findsTheLowercaseEmail() {
+        assertEquals(saved.getId(), userRepository.findByEmail("user@test.com").getId());
+        assertNull(userRepository.findByEmail("nobody@test.com"));
     }
+
     @Test
-    void findByEmail_success(){
-        User user = newUser();
-        userRepository.save(user);
-        User user1 = userRepository.findByEmail(user.getEmail());
-        assertEquals(user.getEmail(), user1.getEmail());
-        assertEquals(user.getName(), user1.getName());
-        assertEquals(user.getRole(), user1.getRole());
+    void existsByEmail() {
+        assertTrue(userRepository.existsByEmail("user@test.com"));
+        assertFalse(userRepository.existsByEmail("nobody@test.com"));
+    }
+
+    @Test
+    void existsByEmailAndIdNot_ignoresTheUserThemselves() {
+        User other = userRepository.save(newUser("other@test.com"));
+
+        assertFalse(userRepository.existsByEmailAndIdNot("user@test.com", saved.getId()));
+        assertTrue(userRepository.existsByEmailAndIdNot("user@test.com", other.getId()));
+    }
+
+    @Test
+    void databaseRefusesDuplicateEmail() {
+        assertThrows(DataIntegrityViolationException.class,
+                () -> userRepository.saveAndFlush(newUser("USER@test.com")));
+    }
+
+    @Test
+    void databaseRefusesUppercaseEmailAddedBySql() {
+        // Such an account could never log in, because login looks for the lowercase email
+        assertThrows(DataIntegrityViolationException.class, () -> jdbcTemplate.update(
+                "INSERT INTO users(name, email, password, role) VALUES ('Admin', 'Admin@Test.com', 'hash', 'ADMIN')"));
     }
 }

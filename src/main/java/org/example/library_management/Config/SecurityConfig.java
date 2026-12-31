@@ -1,5 +1,6 @@
 package org.example.library_management.Config;
 
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
 import org.example.library_management.Filter.JwtAuthenticationFilter;
 import org.springframework.context.annotation.Bean;
@@ -35,6 +36,8 @@ public class SecurityConfig {
                 )
 
                 .authorizeHttpRequests(auth -> auth
+                        // Spring forwards errors to /error internally. If that is blocked, every 400/403/404 becomes a 401
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/auth/register",

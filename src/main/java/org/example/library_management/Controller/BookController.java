@@ -51,43 +51,7 @@ public class BookController {
         return ResponseEntity.ok().body(response);
     }
 
-    @GetMapping("/author/{author}")
-    public ResponseEntity<Page<BookResponseDTO>> getByAuthor(@PathVariable String author, Pageable pageable) {
-        log.debug("Find books by author request author='{}', pageable={}", author, pageable);
-
-        Page<BookResponseDTO> response = bookService.findByAuthor(author, pageable);
-
-        log.info("Find books by author completed author='{}': totalElements={}, totalPages={}",
-                author, response.getTotalElements(), response.getTotalPages());
-
-        return ResponseEntity.ok().body(response);
-    }
-
-    @GetMapping("/available")
-    public ResponseEntity<Page<BookResponseDTO>> getAllAvailable(Pageable pageable) {
-        log.debug("Get all available books request pageable={}", pageable);
-
-        Page<BookResponseDTO> response = bookService.getAllAvailable(pageable);
-
-        log.info("Get all available books completed: totalElements={}, totalPages={}, pageable={}",
-                response.getTotalElements(), response.getTotalPages(), pageable);
-
-        return ResponseEntity.ok().body(response);
-    }
-
-    @GetMapping("/year/{year}")
-    public ResponseEntity<Page<BookResponseDTO>> getByYear(@PathVariable int year, Pageable pageable) {
-        log.debug("Find books by year request year={}, pageable={}", year, pageable);
-
-        Page<BookResponseDTO> response = bookService.getByYear(year, pageable);
-
-        log.info("Find books by year completed year={}: totalElements={}, totalPages={}",
-                year, response.getTotalElements(), response.getTotalPages());
-
-        return ResponseEntity.ok().body(response);
-    }
-
-    @GetMapping("/getAll")
+    @GetMapping
     public ResponseEntity<Page<BookResponseDTO>> getAllBook(Pageable pageable) {
         log.debug("Get all books request pageable={}", pageable);
 
@@ -118,7 +82,7 @@ public class BookController {
 
         log.info("Add book completed successfully");
 
-        return ResponseEntity.ok().body(response);
+        return ResponseEntity.status(201).body(response);
     }
 
     @PutMapping("/{id}")

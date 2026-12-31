@@ -20,27 +20,24 @@ public class LoanController {
     public LoanController(LoanService loanService) {
         this.loanService = loanService;
     }
-    @PostMapping("/borrow")
+    @PostMapping
     public ResponseEntity<LoanResponseDTO> addLoan(@RequestBody @Valid LoanRequestDTO loanRequestDTO){
         log.info("add Loan request received");
         LoanResponseDTO response = loanService.borrowBook(loanRequestDTO);
         log.info("Loan successfully added");
         return ResponseEntity.status(201).body(response);
     }
-    @PutMapping("/return/{loanId}")
+    @PutMapping("/{loanId}/return")
     public ResponseEntity<Void> returnLoan(@PathVariable Long loanId){
-        log.info("return book for id:{}",loanId);
+        log.info("return book for loan id:{}",loanId);
         loanService.returnBook(loanId);
-        log.info("book successfully returned for it:{}",loanId);
+        log.info("book successfully returned for loan id:{}",loanId);
         return ResponseEntity.noContent().build();
     }
-    @GetMapping("/viewMyLoans")
+    @GetMapping("/me")
     public ResponseEntity<Page<LoanResponseDTO>> viewMyLoans(Pageable pageable){
         log.info("Request to view user loans (page: {}, size: {})",
                 pageable.getPageNumber(), pageable.getPageSize());
         return ResponseEntity.ok().body(loanService.viewMyLoans(pageable));
     }
-
-
-
 }

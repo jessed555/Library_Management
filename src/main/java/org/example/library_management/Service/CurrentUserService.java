@@ -35,7 +35,7 @@ public class CurrentUserService {
             throw new AccessDeniedException("User is not authenticated");
         }
 
-        log.debug("Current user resolved userId={}, email={}", user.getId(), user.getEmail());
+        log.debug("Current user resolved userId={}", user.getId());
         return user;
     }
 }
